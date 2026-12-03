@@ -19,7 +19,7 @@ checkpoint prepare_shape_country_scope:
         ],
         jrc_idees_proxies=config["data_proxies"]["jrc_idees"],
     message:
-        "Determine heat-demand country scope for '{wildcards.shapes}' shapes."
+        "Determine heat-demand country scope [{wildcards}]."
     script:
         "../scripts/prepare_shape_country_scope.py"
 
@@ -124,24 +124,24 @@ rule rescale_annual_heat_demand_to_shapes:
         space_heat="<space_heat_demand>",
         hot_water="<hot_water_demand>",
         density=report(
-            "<resources>/automatic/shapes/{shapes}/{scenario}/plots/space_heat_demand_density_{year}.png",
+            "<resources>/automatic/shapes/{shapes}/{projection}/plots/space_heat_demand_density_{year}.png",
             category="European Building Heat",
             subcategory="Heat demand",
         ),
         choropleth=report(
-            "<resources>/automatic/shapes/{shapes}/{scenario}/plots/annual_heat_demand_{year}.png",
+            "<resources>/automatic/shapes/{shapes}/{projection}/plots/annual_heat_demand_{year}.png",
             category="European Building Heat",
             subcategory="Heat demand",
         ),
     log:
-        "<logs>/{shapes}/{scenario}/annual/rescale_annual_heat_demand_to_shapes_{year}.log",
+        "<logs>/{shapes}/{projection}/annual/rescale_annual_heat_demand_to_shapes_{year}.log",
     conda:
         "../envs/module.yaml"
     params:
         weather_demand_years=WEATHER_DEMAND_YEARS,
-        heat_demand_multiplier=scenario_heat_multiplier,
+        heat_demand_multiplier=projection_heat_multiplier,
         hdd_elasticity=config["spatial_weights"]["hdd"]["elasticity"],
     message:
-        "Scale national annual heat demand to '{wildcards.shapes}' shapes."
+        "Scale national annual heat demand [{wildcards}]."
     script:
         "../scripts/rescale_annual_heat_demand.py"

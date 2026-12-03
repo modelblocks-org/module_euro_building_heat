@@ -17,7 +17,7 @@ rule download_when2heat_params:
             dataset=wc.dataset
         ),
     message:
-        "Download When2Heat demand profile parameters for {wildcards.dataset}."
+        "Download When2Heat demand profile parameters [{wildcards}]."
     shell:
         "curl {params.curl_args} --output {output:q} {params.url:q} 2> {log:q}"
 
@@ -76,7 +76,7 @@ rule download_stable_dataset:
         curl_args=CURL_ARGS,
         url=lambda wc: internal["resources"]["stable"]["url"].format(dataset=wc.dataset),
     message:
-        "Download stable dataset {wildcards.dataset}."
+        "Download stable dataset [{wildcards}]."
     shell:
         "curl {params.curl_args} --output {output:q} {params.url:q} 2> {log:q}"
 
@@ -95,7 +95,7 @@ rule download_era5_data:
     params:
         weather_years=WEATHER_YEARS,
     message:
-        "Download ERA5 weather data from Earth Data Hub for '{wildcards.shapes}'."
+        "Download ERA5 weather data from Earth Data Hub [{wildcards}]."
     script:
         "../scripts/download_era5_data.py"
 
@@ -112,7 +112,7 @@ rule download_raw_population:
             stem=internal["resources"]["ghsl"]["stem"].format(epoch=wc.ghsl_epoch)
         ),
     message:
-        "Download GHSL population data for epoch {wildcards.ghsl_epoch}."
+        "Download GHSL population data [{wildcards}]."
     script:
         "../scripts/download.py"
 
@@ -132,7 +132,7 @@ rule download_jrc_idees:
         curl_args=CURL_ARGS,
         dataset_url=lambda wc: get_jrc_url(wc.country_code, wc.version),
     message:
-        "Download JRC-IDEES data for {wildcards.country_code}-{wildcards.version}."
+        "Download JRC-IDEES data [{wildcards}]."
     shell:
         "curl {params.curl_args} --output {output.archive:q} {params.dataset_url:q} 2> {log:q}"
 
@@ -234,7 +234,7 @@ if USE_PREBUILT:
                 dataset=f"{wc.dataset}.tif"
             ),
         message:
-            "Download precomputed {wildcards.dataset} raster."
+            "Download precomputed raster [{wildcards}]."
         shell:
             "curl --fail --silent --show-error --location --retry 5 "
             "--output {output.raster:q}.part {params.url:q} 2> {log:q} && "

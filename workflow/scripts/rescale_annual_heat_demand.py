@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def read_national_demand(path: str, multiplier: float) -> pd.DataFrame:
-    """Read historical national demand and apply the scenario-year multiplier."""
+    """Read historical national demand and apply the projection-year multiplier."""
     return (
         pd.read_parquet(path)
         .squeeze("columns")
@@ -307,8 +307,8 @@ def main() -> None:
     tidy = tidy_annual_heat_demand(scaled)
     validated = _schemas.AnnualHeatDemandSchema.validate(tidy)
     validated.attrs["units"] = "TWh"
-    validated.attrs["scenario"] = snakemake.wildcards.scenario
-    validated.attrs["scenario_year"] = int(snakemake.wildcards.year)
+    validated.attrs["projection"] = snakemake.wildcards.projection
+    validated.attrs["projection_year"] = int(snakemake.wildcards.year)
     validated.to_parquet(snakemake.output.annual_demand, index=False)
     grid_shapes = gpd.read_parquet(snakemake.input.grid_shapes)
     factors = {
@@ -358,5 +358,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, force=True)
     main()

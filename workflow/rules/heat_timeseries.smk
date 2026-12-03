@@ -20,7 +20,7 @@ rule process_gridded_weather_data:
         weather_years=WEATHER_YEARS,
         hdd_base_temperature=config["spatial_weights"]["hdd"]["base_temperature"],
     message:
-        "Process ERA5 weather data for '{wildcards.shapes}'."
+        "Process ERA5 weather data [{wildcards}]."
     script:
         "../scripts/process_gridded_weather_data.py"
 
@@ -46,7 +46,7 @@ rule local_unscaled_heat_profiles:
     params:
         weather_years=WEATHER_YEARS,
     message:
-        "Generate and aggregate local-clock heat demand profiles for '{wildcards.shapes}'."
+        "Generate and aggregate local-clock heat demand profiles [{wildcards}]."
     script:
         "../scripts/unscaled_heat_profiles.py"
 
@@ -67,7 +67,7 @@ rule unscaled_heat_profiles:
     params:
         weather_years=WEATHER_YEARS,
     message:
-        "Align heat demand profiles for '{wildcards.shapes}' to UTC."
+        "Align heat demand profiles to UTC [{wildcards}]."
     script:
         "../scripts/align_unscaled_heat_profiles.py"
 
@@ -94,7 +94,7 @@ rule prepare_spatial_weights:
         weather_demand_years=WEATHER_DEMAND_YEARS,
         hdd_elasticity=config["spatial_weights"]["hdd"]["elasticity"],
     message:
-        "Calculate population and building-support weights per weather gridbox for '{wildcards.shapes}'."
+        "Calculate population and building-support weights per weather gridbox [{wildcards}]."
     script:
         "../scripts/prepare_spatial_weights.py"
 
@@ -111,17 +111,17 @@ rule heat_demand_final_timeseries:
         space_heat_profile="<space_heat_profile>",
         hot_water_profile="<hot_water_profile>",
         plot=report(
-            "<resources>/automatic/shapes/{shapes}/{scenario}/plots/heat_demand_timeseries_{year}.pdf",
+            "<resources>/automatic/shapes/{shapes}/{projection}/plots/heat_demand_timeseries_{year}.pdf",
             category="European Building Heat",
             subcategory="Heat demand",
         ),
     log:
-        "<logs>/{shapes}/{scenario}/hourly/heat_demand_final_timeseries_{year}.log",
+        "<logs>/{shapes}/{projection}/hourly/heat_demand_final_timeseries_{year}.log",
     conda:
         "../envs/module.yaml"
     params:
         weather_demand_years=WEATHER_DEMAND_YEARS,
     message:
-        "Scale heat demand time series for '{wildcards.shapes}' shapes."
+        "Scale heat demand time series [{wildcards}]."
     script:
         "../scripts/heat_demand_final_timeseries.py"

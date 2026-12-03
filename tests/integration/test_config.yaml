@@ -1,7 +1,7 @@
 module_euro_building_heat:
-  scenarios:
+  projections:
     decreasing_heat:
-      description: Uniform reduction in useful heat demand.
+      # Uniform reduction in useful heat demand.
       district_heating_shares: district_heating_shares.csv
       # Multipliers of each configured historical demand year, not annual growth rates.
       heat_demand:
@@ -139,20 +139,4 @@ module_euro_building_heat:
     area_selection:
       minimum_heat_per_hectare: 20
       minimum_heat_per_district_heating_area: 5000
-    distribution_length_curve:
-      log_slope_m: 65.3
-      intercept_m: -42.25
-      minimum_connected_buildings: 2
-    distribution_diameter_curve:
-      small_pipe_density_gj_per_m: 1.5
-      log_slope_m: 0.0486
-      intercept_m: 0.0007
-      small_pipe_diameter_m: 0.02
-    service_length_curve:
-      asymptote_m_per_ha: 135.8
-      logistic_a: 12.27
-      logistic_b_ha_per_building: 0.511
-    service_diameter_curve:
-      exponential_a_mm: 19.98
-      exponential_b_m_per_gj: 0.02119
     pipe_diameter_range_m: [0.015, 0.4]

@@ -1,4 +1,4 @@
-rule all_scenario_outputs:
+rule all_projection_outputs:
     input:
         building_count=rules.merge_building_count.output.building_count,
         building_figures=[
@@ -6,7 +6,7 @@ rule all_scenario_outputs:
             rules.merge_structural_support.output.residential_space_heat_weight_plot,
             rules.merge_structural_support.output.commercial_space_heat_weight_plot,
         ],
-        scenario_outputs=lambda wc: expand(
+        projection_outputs=lambda wc: expand(
             [
                 rules.rescale_annual_heat_demand_to_shapes.output.annual_demand,
                 rules.rescale_annual_heat_demand_to_shapes.output.space_heat,
@@ -17,6 +17,7 @@ rule all_scenario_outputs:
                 rules.heat_pump_electricity_demand_timeseries.output.cop,
                 rules.heat_pump_electricity_demand_timeseries.output.electricity_demand,
                 rules.district_heating_areas.output.areas,
+                rules.district_heating_areas.output.plot,
                 rules.rescale_annual_heat_demand_to_shapes.output.density,
                 rules.rescale_annual_heat_demand_to_shapes.output.choropleth,
                 rules.heat_demand_final_timeseries.output.plot,
@@ -24,8 +25,8 @@ rule all_scenario_outputs:
                 rules.heat_pump_electricity_demand_timeseries.output.electricity_demand_plot,
             ],
             shapes=wc.shapes,
-            scenario=wc.scenario,
-            year=config["scenarios"][wc.scenario]["heat_demand"],
+            projection=wc.projection,
+            year=config["projections"][wc.projection]["heat_demand"],
         ),
     output:
-        touch("<results>/{shapes}/{scenario}/all_outputs"),
+        touch("<results>/{shapes}/{projection}/all_outputs"),

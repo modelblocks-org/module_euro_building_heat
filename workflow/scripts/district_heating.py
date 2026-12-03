@@ -1,6 +1,7 @@
-"""Calculate unscreened per-cell DH networks using building-count trench lengths."""
+"""Estimate district-heating potential and network construction investment per cell."""
 
 import json
+import logging
 import sys
 from contextlib import ExitStack
 from typing import Any
@@ -9,9 +10,11 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
-from _schemas import DH_COST_BANDS, DH_HEAT_BANDS, DistrictHeatingSharesSchema
+from _schemas import DistrictHeatingSharesSchema
 from rasterio.features import geometry_mask
 from rasterio.windows import Window, bounds, transform
+
+logger = logging.getLogger(__name__)
 
 
 def country_parameters(
@@ -24,7 +27,7 @@ def country_parameters(
     """Return country parameters for district heating network sizing and costing.
 
     Use the assessment year to interpolate between the start and end years of the
-    scenario share table. Resolve internal costs independently using country proxies.
+    projection share table. Resolve internal costs independently using country proxies.
     """
     table = shares.set_index("country_id")
     cost_table = costs.set_index("country_id")
@@ -44,10 +47,7 @@ def country_parameters(
             values = source.reindex(donors)[key]
             result[key] = float(values.mean())
             selected = source.reindex(donors)
-        # Scenario shares record contributing country values; costs retain citations.
-        result["provenance"][key] = selected[
-            key if key == "connection_fraction" else "source"
-        ].to_dict()
+        result["provenance"][key] = selected[key].to_dict()
         if not np.isfinite(result[key]):
             raise ValueError(
                 f"No finite district-heating {key} for {country} or its proxies."
@@ -58,10 +58,11 @@ def country_parameters(
 def distribution_trench_length(
     building_count: np.ndarray, share: float, p: dict[str, Any]
 ) -> np.ndarray:
-    """Return distribution trench metres for MS * building_count.
+    """Estimate distribution trench length in metres per cell.
 
-    Below the configured minimum connected buildings, return zero: no viable
-    distribution network.
+    Apply distribution_length_curve to building_count * share, the expected
+    connected buildings per cell. Return zero below the curve's minimum connected
+    building count; this marks insufficient support for a network estimate.
     """
     curve = p["distribution_length_curve"]
     connected = building_count * share
@@ -76,10 +77,11 @@ def distribution_trench_length(
 def service_trench_length(
     building_count: np.ndarray, share: float, cell_area_ha: float, p: dict[str, Any]
 ) -> np.ndarray:
-    """Return service trench metres from connected buildings per hectare.
+    """Estimate service trench length in metres per cell.
 
-    Explicitly return zero for no connected buildings, overriding the nonzero
-    logistic intercept.
+    Convert building_count * share to connected buildings per hectare, apply
+    service_length_curve, and scale by cell_area_ha. Cells without
+    connected buildings receive zero length.
     """
     curve = p["service_length_curve"]
     connected = building_count * share
@@ -100,23 +102,26 @@ def service_trench_length(
 
 
 def service_pipe_diameter(
-    density_gj_per_m: np.ndarray, p: dict[str, Any]
+    density_mwh_per_m: np.ndarray, p: dict[str, Any]
 ) -> np.ndarray:
-    """Return service diameter in metres from annual linear heat density in GJ/m."""
+    """Estimate service-pipe diameter in metres using service_diameter_curve.
+
+    density_mwh_per_m is annual connected heat per metre of service trench
+    (MWh/m/year). Return NaN for negative or nonfinite density, or for diameters
+    outside the configured physical range.
+    """
     curve = p["service_diameter_curve"]
-    # Check in log space before exponentiation: extreme densities must yield
-    # an invalid estimate, not overflow or a clipped (apparently valid) cost.
     log_diameter = (
-        np.log(curve["exponential_a_mm"] / 1000)
-        + curve["exponential_b_m_per_gj"] * density_gj_per_m
+        np.log(curve["exponential_a_m"])
+        + curve["exponential_b_m_per_mwh"] * density_mwh_per_m
     )
     valid = (
         np.isfinite(log_diameter)
-        & (density_gj_per_m >= 0)
+        & (density_mwh_per_m >= 0)
         & (log_diameter >= np.log(p["pipe_diameter_range_m"][0]))
         & (log_diameter <= np.log(p["pipe_diameter_range_m"][1]))
     )
-    diameter = np.full_like(density_gj_per_m, np.nan, dtype=float)
+    diameter = np.full_like(density_mwh_per_m, np.nan, dtype=float)
     diameter[valid] = np.exp(log_diameter[valid])
     return diameter
 
@@ -128,10 +133,13 @@ def network_costs(
     p: dict[str, Any],
     building_count: np.ndarray,
 ) -> np.ndarray:
-    """Calculate network investment for fixed connected horizon demand.
+    """Estimate distribution, service, and total network investment in EUR2020 per cell.
 
-    Calculate investment as I = L * (C1 + C2 * d).
-    Zero investments are undefined; NaNs propagate into total investment.
+    For each network component, I = L * (C1 + C2 * d), where L is trench length
+    in metres, d is pipe diameter in metres, C1 is the base construction cost in
+    EUR/m, and C2 is the diameter-dependent coefficient in EUR/m². I is absolute
+    investment per cell, without annualisation or division by cell area.
+
     """
     curve = p["distribution_diameter_curve"]
     share = country["connection_fraction"]
@@ -147,14 +155,13 @@ def network_costs(
         & (building_count > 0)
     )
     lengths = np.stack([distribution[active], service[active]])
-    # Annual MWh/cell -> GJ/cell, once for both pipe categories.
-    delivered_gj = heat[active] * share * 3.6
+    delivered_mwh = heat[active] * share
     density = np.divide(
-        delivered_gj, lengths, out=np.zeros_like(lengths), where=lengths > 0
+        delivered_mwh, lengths, out=np.zeros_like(lengths), where=lengths > 0
     )
     diameter = np.full_like(density, curve["small_pipe_diameter_m"])
     large_distribution = (lengths[0] > 0) & (
-        density[0] >= curve["small_pipe_density_gj_per_m"]
+        density[0] >= curve["small_pipe_density_mwh_per_m"]
     )
     diameter[0, large_distribution] = (
         curve["log_slope_m"] * np.log(density[0, large_distribution])
@@ -171,7 +178,6 @@ def network_costs(
     investment = lengths * (
         country["c1_eur_per_m"] + country["c2_eur_per_m2"] * diameter
     )
-    # An absent network is not free: totals require both network components.
     investment[investment == 0] = np.nan
     result[:2, active] = investment
     result[2, active] = investment.sum(axis=0)
@@ -189,11 +195,17 @@ def calculate_district_heating(
     p: dict[str, Any],
     assessment_year: int,
     data_proxies: dict[str, Any],
-    grid_crs: str,
     building_count_path: str,
 ) -> None:
-    """Write raster blocks using country parameters assigned by cell centre."""
-    shapes = gpd.read_parquet(shapes_path).to_crs(grid_crs)
+    """Estimate per-cell connected heat and network investment for a projection year.
+
+    Assign connection shares and cost coefficients by the country at each cell
+    centre, retaining heat potential where network cost estimates are invalid.
+
+    Investment covers network construction only, excluding generation, losses,
+    pumping and O&M; no economic screening or discounting is applied.
+    """
+    shapes = gpd.read_parquet(shapes_path)
     countries = sorted(shapes.country_id.unique())
     country_table = pd.read_csv(country_parameters_path)
     shares = DistrictHeatingSharesSchema.validate(pd.read_csv(shares_path))
@@ -204,28 +216,19 @@ def calculate_district_heating(
         c: country_parameters(shares, country_table, c, assessment_year, proxies)
         for c in countries
     }
-    # These are file-format/provenance conventions, not configurable physical assumptions.
     tags = {
-        "technology": "district_heating",
-        "grid_crs": grid_crs,
         "assessment_year": assessment_year,
         "assumptions": json.dumps(p | {"data_proxies": proxies}, sort_keys=True),
         "country_parameters": json.dumps(parameters, sort_keys=True),
-        "method": "Fallahnejad2024 adaptation; fixed horizon demand and connection fraction; unscreened",
-        "domain": "cell centres in supplied land shapes; outside is nodata",
-        "pipe_diameter_validity_m": json.dumps(p["pipe_diameter_range_m"]),
-        "invalid_estimates": "NaN cost; heat retained; outside empirical diameter envelope or insufficient connected buildings; not economic rejection",
-        "service_model": "SanchezGarcia2023; logistic trench length; exponential diameter",
-        "distribution_length": "Fallahnejad2024; trench metres from fixed connection fraction * building_count",
-        "cost_scope": "distribution and service network investment only; no generation, losses, pumping or O&M",
     }
     with ExitStack() as stack:
-        # Heat uses share the upstream grid and configured demand/weather pairing.
         heat = stack.enter_context(rasterio.open(demand_path))
+        shapes = shapes.to_crs(heat.crs)
         hot_water = stack.enter_context(rasterio.open(hot_water_path))
-        # Band 1 is weather_years.start and its paired demand year.
+        # Use the first demand/weather pair as the network assessment baseline.
         tags.update(heat.tags(1))
         buildings = stack.enter_context(rasterio.open(building_count_path))
+        # Convert cell area from square metres to hectares; requires an equal-area CRS.
         cell_area_ha = abs(heat.transform.determinant) / 10000
         tags["cell_area_ha"] = cell_area_ha
         profile = dict(
@@ -244,18 +247,18 @@ def calculate_district_heating(
             rasterio.open(heat_output, "w", count=2, **profile)
         )
         costs = stack.enter_context(
-            rasterio.open(costs_output, "w", count=len(DH_COST_BANDS), **profile)
+            rasterio.open(costs_output, "w", count=3, **profile)
         )
-        for output, descriptions, units in (
-            (supply, DH_HEAT_BANDS, ("MWh/cell",) * supply.count),
-            (costs, DH_COST_BANDS, ("EUR/cell",) * costs.count),
-        ):
+        supply.descriptions = ("heat_demand", "connected_heat")
+        supply.units = ("MWh/cell", "MWh/cell")
+        costs.descriptions = (
+            "distribution_investment",
+            "service_investment",
+            "total_investment",
+        )
+        costs.units = ("EUR/cell", "EUR/cell", "EUR/cell")
+        for output in (supply, costs):
             output.update_tags(**tags)
-            for band, (description, unit) in enumerate(
-                zip(descriptions, units, strict=True), 1
-            ):
-                output.set_band_description(band, description)
-                output.set_band_unit(band, unit)
         block_size = 512
         for row in range(0, heat.height, block_size):
             for col in range(0, heat.width, block_size):
@@ -265,17 +268,12 @@ def calculate_district_heating(
                     min(block_size, heat.width - col),
                     min(block_size, heat.height - row),
                 )
-                # Generated heat rasters use nodata=0 for empty support. A zero
-                # end use must not erase positive demand from the other end use.
-                # Other nodata sentinels denote unknown demand and propagate NaN.
                 demand = sum(
                     source.read(1, window=window, masked=True)
                     .astype(float)
                     .filled(0 if source.nodata == 0 else np.nan)
                     for source in (heat, hot_water)
                 )
-                # Upstream building_count uses 0 as both empty and nodata; both
-                # imply an undefined network, never a free distribution network.
                 building_count = (
                     buildings.read(1, window=window, masked=True)
                     .astype(float)
@@ -313,14 +311,16 @@ def calculate_district_heating(
                 invalid_network_cells=invalid_cells,
                 invalid_network_connected_heat_mwh_per_year=invalid_heat,
             )
-        print(
-            f"Undefined DH estimates: {invalid_cells} cells, {invalid_heat:g} connected MWh/year",
-            file=sys.stderr,
+        logger.info(
+            "Undefined DH estimates: %s cells, %g connected MWh/year",
+            invalid_cells,
+            invalid_heat,
         )
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, force=True)
     calculate_district_heating(
         snakemake.input.shapes,
         snakemake.input.space_heat,
@@ -332,6 +332,5 @@ if __name__ == "__main__":
         snakemake.params.assumptions,
         snakemake.params.assessment_year,
         snakemake.params.data_proxies,
-        snakemake.params.grid_crs,
         snakemake.input.building_count,
     )

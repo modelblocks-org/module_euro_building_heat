@@ -252,7 +252,7 @@ def _aggregate_population_to_polygons(
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, force=True)
     population_on_weather_grid(
         path_to_population=snakemake.input.population,
         path_to_locations=snakemake.input.locations,

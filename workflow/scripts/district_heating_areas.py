@@ -1,4 +1,4 @@
-"""Identify coherent DH areas using heat density and connectivity."""
+"""Delineate candidate district-heating areas and aggregate heat and investment."""
 
 import json
 import sys
@@ -11,18 +11,27 @@ import pandas as pd
 import pyarrow.parquet as pq
 import rasterio
 import shapely
+from _plots import plot_district_heating_areas
 from _schemas import DH_AREA_COLUMNS
-from rasterio.features import geometry_window, shapes
+from rasterio.features import geometry_mask, geometry_window, shapes
 from scipy import ndimage
 
 
 def identify_areas(
-    density: np.ndarray, connected_heat: np.ndarray, selection: dict[str, Any]
+    density: np.ndarray,
+    connected_heat: np.ndarray,
+    country_mask: np.ndarray,
+    selection: dict[str, Any],
 ) -> np.ndarray:
-    """Selects connected areas of sufficient heat density and total connected heat."""
+    """Join high-density cells across small gaps into candidate heating areas.
+
+    Include edge and corner connections, then retain areas meeting the minimum
+    total connected heat demand.
+    """
     structure = np.ones((3, 3), dtype=bool)
-    mask = density > selection["minimum_heat_per_hectare"]
+    mask = country_mask & (density > selection["minimum_heat_per_hectare"])
     mask = ndimage.binary_closing(np.pad(mask, 1), structure=structure)[1:-1, 1:-1]
+    mask &= country_mask
     labels, count = ndimage.label(mask, structure)
     totals = np.bincount(
         labels[mask], weights=connected_heat[mask], minlength=count + 1
@@ -32,13 +41,98 @@ def identify_areas(
     return ndimage.label(selected[labels], structure)[0]
 
 
+def calculate_country_areas(
+    regions: gpd.GeoDataFrame,
+    costs: rasterio.io.DatasetReader,
+    heat: rasterio.io.DatasetReader,
+    output: rasterio.io.DatasetWriter,
+    *,
+    country_id: str,
+    connection_fraction: float,
+    assessment_year: int,
+    selection: dict[str, Any],
+    cell_area_ha: float,
+    offset: int,
+) -> gpd.GeoDataFrame | None:
+    """Delineate heating areas within a country and aggregate their potential and cost.
+
+    Keep networks connected across the country's region boundaries and assign
+    cells by their centres. Return one polygon or multipolygon per area with its
+    size in hectares, demand and connected heat in MWh/year, and investment in EUR.
+    Return None if no areas meet the heat thresholds.
+    """
+    window = geometry_window(costs, regions.geometry)
+    transform = costs.window_transform(window)
+    demand, connected = heat.read([1, 2], window=window, masked=True).filled(np.nan)
+    country_mask = geometry_mask(
+        regions.geometry, out_shape=demand.shape, transform=transform, invert=True
+    )
+    labels = identify_areas(demand / cell_area_ha, connected, country_mask, selection)
+    selected = labels > 0
+    count = int(labels.max())
+    if not count:
+        return None
+    local_ids = labels[selected]
+
+    def aggregate(values: np.ndarray) -> np.ndarray:
+        """Sum cell values per area, excluding background and preserving unknown totals."""
+        return np.bincount(local_ids, weights=values[selected], minlength=count + 1)[1:]
+
+    ids = np.arange(offset + 1, offset + count + 1)
+    connected_totals = aggregate(connected)
+    investments = np.stack(
+        [
+            aggregate(costs.read(band, window=window, masked=True).filled(np.nan))
+            for band in (1, 2, 3)
+        ]
+    )
+    cells = np.bincount(local_ids, minlength=count + 1)[1:]
+    # Corner-connected pieces belong to the same heating area.
+    pieces = (
+        gpd.GeoDataFrame(
+            [
+                {"local_id": int(value), "geometry": shapely.geometry.shape(geom)}
+                for geom, value in shapes(labels, mask=selected, transform=transform)
+            ],
+            crs=costs.crs,
+        )
+        .dissolve(by="local_id")
+        .sort_index()
+    )
+    areas = gpd.GeoDataFrame(
+        {
+            "area_id": ids,
+            "country_id": country_id,
+            "cell_count": cells,
+            "area_ha": cells * cell_area_ha,
+            "assessment_year": assessment_year,
+            "connection_fraction": connection_fraction,
+            "heat_demand_mwh_per_year": aggregate(demand),
+            "heat_potential_mwh_per_year": connected_totals,
+            "distribution_investment_eur": investments[0],
+            "service_investment_eur": investments[1],
+            "total_investment_eur": investments[2],
+        },
+        geometry=pieces.geometry.to_numpy(),
+        crs=costs.crs,
+    )
+    # Preserve other countries' area IDs where country windows overlap.
+    block = output.read(1, window=window)
+    block[selected] = labels[selected] + offset
+    output.write(block, 1, window=window)
+    return areas
+
+
 def calculate_areas(
     shapes_path: str, costs_path: str, heat_path: str, ids_path: str, areas_path: str
-) -> None:
-    """Aggregate horizon rasters into polygons and potentials.
+) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
+    """Write candidate heating-area polygons, heat potentials, and investment totals.
 
-    Load one country window at a time so processing blocks never split areas.
-    Demand and connected heat are read directly from the upstream heat product.
+    Select areas by heat density, connectivity, and minimum connected heat demand. 
+    Treat each country as a continuous domain so
+    processing boundaries cannot split networks at internal region borders.
+    Write an area-ID raster and a GeoParquet with area in hectares, annual heat
+    in MWh/year, and network investment in EUR.
     """
     area_frames = []
     offset = 0
@@ -59,72 +153,21 @@ def calculate_areas(
                 area_method="density, closing, connectivity and minimum connected annual heat",
             )
             for country_id, group in regions.groupby("country_id", sort=True):
-                country = countries[country_id]
-                window = geometry_window(source, group.geometry)
-                transform = source.window_transform(window)
-                investment = source.read([1, 2, 3], window=window, masked=True).filled(
-                    np.nan
+                areas = calculate_country_areas(
+                    group,
+                    source,
+                    heat,
+                    output,
+                    country_id=country_id,
+                    connection_fraction=countries[country_id]["connection_fraction"],
+                    assessment_year=int(tags["assessment_year"]),
+                    selection=selection,
+                    cell_area_ha=cell_area_ha,
+                    offset=offset,
                 )
-                demand, connected = heat.read(
-                    [1, 2], window=window, masked=True
-                ).filled(np.nan)
-                labels = identify_areas(demand / cell_area_ha, connected, selection)
-                selected = labels > 0
-                count = int(labels.max())
-                if not count:
-                    continue
-                local_ids = labels[selected]
-
-                def aggregate(values: np.ndarray) -> np.ndarray:
-                    """Sum selected cells for each local area, omitting background."""
-                    return np.bincount(
-                        local_ids, weights=values[selected], minlength=count + 1
-                    )[1:]
-
-                ids = np.arange(offset + 1, offset + count + 1)
-                connected_totals = aggregate(connected)
-                investments = np.stack([aggregate(a) for a in investment])
-                cells = np.bincount(local_ids, minlength=count + 1)[1:]
-                # Polygonize edge-connected pieces, then unite diagonal pieces by ID.
-                pieces = (
-                    gpd.GeoDataFrame(
-                        [
-                            {
-                                "local_id": int(value),
-                                "geometry": shapely.geometry.shape(geom),
-                            }
-                            for geom, value in shapes(
-                                labels, mask=selected, transform=transform
-                            )
-                        ],
-                        crs=source.crs,
-                    )
-                    .dissolve(by="local_id")
-                    .sort_index()
-                )
-                areas = gpd.GeoDataFrame(
-                    {
-                        "area_id": ids,
-                        "country_id": country_id,
-                        "cell_count": cells,
-                        "area_ha": cells * cell_area_ha,
-                        "assessment_year": int(tags["assessment_year"]),
-                        "connection_fraction": country["connection_fraction"],
-                        "heat_demand_mwh_per_year": aggregate(demand),
-                        "heat_potential_mwh_per_year": connected_totals,
-                        "distribution_investment_eur": investments[0],
-                        "service_investment_eur": investments[1],
-                        "total_investment_eur": investments[2],
-                    },
-                    geometry=pieces.geometry.to_numpy(),
-                    crs=source.crs,
-                )
-                area_frames.append(areas)
-                # Country windows can overlap; update only selected cells.
-                block = output.read(1, window=window)
-                block[selected] = labels[selected] + offset
-                output.write(block, 1, window=window)
-                offset += count
+                if areas is not None:
+                    area_frames.append(areas)
+                    offset += len(areas)
         areas = gpd.GeoDataFrame(
             pd.concat(area_frames, ignore_index=True)
             if area_frames
@@ -134,7 +177,7 @@ def calculate_areas(
             geometry="geometry",
             crs=source.crs,
         )
-        # Preserve GeoParquet metadata while adding the resolved country provenance.
+        # Keep geometry metadata for GIS readers and assumptions for interpreting costs.
         with BytesIO() as buffer:
             areas.to_parquet(buffer, index=False)
             buffer.seek(0)
@@ -142,14 +185,22 @@ def calculate_areas(
             metadata = dict(table.schema.metadata)
             metadata[b"district_heating"] = json.dumps(tags, sort_keys=True).encode()
             pq.write_table(table.replace_schema_metadata(metadata), areas_path)
+    return areas, regions
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    calculate_areas(
+    areas, regions = calculate_areas(
         snakemake.input.shapes,
         snakemake.input.costs,
         snakemake.input.heat,
         snakemake.output.ids,
         snakemake.output.areas,
+    )
+    plot_district_heating_areas(
+        areas,
+        regions,
+        snakemake.output.plot,
+        f"Candidate district-heating areas — {snakemake.wildcards.projection}, "
+        f"{snakemake.wildcards.year}",
     )

@@ -14,7 +14,7 @@ rule prepare_sfh_mfh_shares:
     params:
         proxies=config["data_proxies"]["sfh_mfh_shares"],
     message:
-        "Calculate national single- and multi-family dwelling shares for '{wildcards.shapes}'."
+        "Calculate national single- and multi-family dwelling shares [{wildcards}]."
     script:
         "../scripts/prepare_sfh_mfh_shares.py"
 
@@ -34,7 +34,7 @@ rule unzip_jrc_idees:
     params:
         internal_paths=lambda wc: f"JRC-IDEES-{wc.version}_{wc.dataset}_{wc.country_code}.xlsx",
     message:
-        "Unzip JRC IDEES Tertiary data for {wildcards.country_code}-{wildcards.version}."
+        "Unzip JRC IDEES Tertiary data [{wildcards}]."
     wrapper:
         "v9.8.0/utils/libarchive/extract"
 
@@ -52,7 +52,7 @@ rule unzip_ECUK_release:
     params:
         internal_paths=lambda wc: f"GBR_{wc.release}_End_Use_tables.xlsx",
     message:
-        "Unzip ECUK end-use data table for {wildcards.release}."
+        "Unzip ECUK end-use data table [{wildcards}]."
     wrapper:
         "v9.8.0/utils/libarchive/extract"
 
@@ -86,7 +86,7 @@ rule prepare_shapes:
     conda:
         "../envs/module.yaml"
     message:
-        "Filter non-land regions from '{wildcards.shapes}' shapes."
+        "Filter non-land regions [{wildcards}]."
     script:
         "../scripts/prepare_shapes.py"
 
@@ -104,7 +104,7 @@ rule prepare_shape_timezones:
     params:
         projected_crs=config["crs"]["projected"],
     message:
-        "Assign geometry-derived IANA timezones to '{wildcards.shapes}' shapes."
+        "Assign geometry-derived IANA timezones [{wildcards}]."
     script:
         "../scripts/prepare_shape_timezones.py"
 
@@ -125,7 +125,7 @@ if not USE_PREBUILT:
             step="nuts3",
             country_codes=internal["country_codes"],
         message:
-            "Prepare NUTS3 regions for '{wildcards.shapes}' shapes."
+            "Prepare NUTS3 regions [{wildcards}]."
         script:
             "../scripts/prepare_buildings.py"
 
@@ -148,7 +148,7 @@ if not USE_PREBUILT:
             proxies=config["data_proxies"]["floor_area"],
             country_codes=internal["country_codes"],
         message:
-            "Summarize population for building estimates in '{wildcards.shapes}' shapes."
+            "Summarize population for building estimates [{wildcards}]."
         script:
             "../scripts/prepare_buildings.py"
 
@@ -178,7 +178,7 @@ if not USE_PREBUILT:
             proxies=config["data_proxies"]["floor_area"],
             country_codes=internal["country_codes"],
         message:
-            "Calculate regional floor-area totals for '{wildcards.shapes}' shapes."
+            "Calculate regional floor-area totals [{wildcards}]."
         script:
             "../scripts/prepare_buildings.py"
 
@@ -200,7 +200,7 @@ if not USE_PREBUILT:
             proxies=config["data_proxies"]["floor_area"],
             country_codes=internal["country_codes"],
         message:
-            "Prepare building-count proxies for '{wildcards.shapes}' shapes."
+            "Prepare building-count proxies [{wildcards}]."
         script:
             "../scripts/prepare_building_count_proxies.py"
 
@@ -219,6 +219,6 @@ if not USE_PREBUILT:
             step="nuts3_building_age",
             settings=config["spatial_weights"]["age"],
         message:
-            "Prepare NUTS3 building-age distributions for '{wildcards.shapes}' shapes."
+            "Prepare NUTS3 building-age distributions [{wildcards}]."
         script:
             "../scripts/prepare_buildings.py"
