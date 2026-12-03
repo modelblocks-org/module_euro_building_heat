@@ -128,7 +128,7 @@ def calculate_areas(
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """Write candidate heating-area polygons, heat potentials, and investment totals.
 
-    Select areas by heat density, connectivity, and minimum connected heat demand. 
+    Select areas by heat density, connectivity, and minimum connected heat demand.
     Treat each country as a continuous domain so
     processing boundaries cannot split networks at internal region borders.
     Write an area-ID raster and a GeoParquet with area in hectares, annual heat

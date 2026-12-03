@@ -7,6 +7,6 @@ networks, keyed by ISO alpha-3 country code. Cost per metre is
 The coefficients come from Table A-1 of
 [Fallahnejad’s thesis](https://repositum.tuwien.at/handle/20.500.12708/203902).
 The table labels them in EUR without an explicit price year. Section 4.5.3
-reports the study's investment results in EUR2020. This is used as the base year for the monetary values. 
+reports the study's investment results in EUR2020. This is used as the base year for the monetary values.
 Countries without coefficients use the configured `data_proxies.district_heating`
 donors; raster metadata records the contributing country values.
