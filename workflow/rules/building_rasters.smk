@@ -14,14 +14,13 @@ if USE_PREBUILT:
                 subcategory="Buildings",
             ),
         log:
-            "<logs>/{shapes}/merge_building_count.log",
+            "<logs>/{shapes}/rasters/merge_building_count.log",
         conda:
             "../envs/module.yaml"
         params:
             datasets=["building_count"],
-            source="zenodo",
         message:
-            "Prepare precomputed building counts for '{wildcards.shapes}' shapes."
+            "Prepare precomputed building counts [{wildcards}]."
         script:
             "../scripts/prepare_precomputed_rasters.py"
 
@@ -44,14 +43,13 @@ if USE_PREBUILT:
                 subcategory="Buildings",
             ),
         log:
-            "<logs>/{shapes}/merge_structural_support.log",
+            "<logs>/{shapes}/rasters/merge_structural_support.log",
         conda:
             "../envs/module.yaml"
         params:
             datasets=["residential_space_heat_weight", "commercial_space_heat_weight"],
-            source="zenodo",
         message:
-            "Prepare precomputed space-heating weights for '{wildcards.shapes}' shapes."
+            "Prepare precomputed space-heating weights [{wildcards}]."
         script:
             "../scripts/prepare_precomputed_rasters.py"
 
@@ -66,14 +64,14 @@ else:
         output:
             manifest="<resources>/automatic/{shapes}/heat_rasters/batches.json",
         log:
-            "<logs>/{shapes}/prepare_floor_area_batches.log",
+            "<logs>/{shapes}/rasters/prepare_floor_area_batches.log",
         conda:
             "../envs/module.yaml"
         params:
             step="floor_area_batches",
             batch_count=config["building_rasters"]["processing"]["nuts3_batches"],
         message:
-            "Plan floor-area processing batches for '{wildcards.shapes}' shapes."
+            "Plan floor-area processing batches [{wildcards}]."
         script:
             "../scripts/prepare_buildings.py"
 
@@ -97,7 +95,7 @@ else:
                 "<resources>/automatic/{shapes}/heat_rasters/batches/{batch}"
             ),
         log:
-            "<logs>/{shapes}/create_floor_area_batch_{batch}.log",
+            "<logs>/{shapes}/rasters/create_floor_area_batch_{batch}.log",
         conda:
             "../envs/module.yaml"
         threads: 1
@@ -113,7 +111,7 @@ else:
                 "buildings_eubucco"
             ]["quality_control"]["maximum_regional_floor_area_share"],
         message:
-            "Calculate floor area for batch {wildcards.batch} of '{wildcards.shapes}' shapes."
+            "Calculate floor area [{wildcards}]."
         script:
             "../scripts/calculate_floor_area.py"
 
@@ -123,13 +121,13 @@ else:
         output:
             table="<resources>/automatic/{shapes}/heat_rasters/sv_statistics.parquet",
         log:
-            "<logs>/{shapes}/prepare_space_heat_sv_statistics.log",
+            "<logs>/{shapes}/rasters/prepare_space_heat_sv_statistics.log",
         conda:
             "../envs/module.yaml"
         params:
             step="space_heat_sv_statistics",
         message:
-            "Calculate surface-to-volume statistics for '{wildcards.shapes}' shapes."
+            "Calculate surface-to-volume statistics [{wildcards}]."
         script:
             "../scripts/prepare_buildings.py"
 
@@ -143,7 +141,7 @@ else:
                 "<resources>/automatic/{shapes}/heat_rasters/weights/{batch}"
             ),
         log:
-            "<logs>/{shapes}/create_space_heat_weight_batch_{batch}.log",
+            "<logs>/{shapes}/rasters/create_space_heat_weight_batch_{batch}.log",
         conda:
             "../envs/module.yaml"
         resources:
@@ -151,7 +149,7 @@ else:
         params:
             population_share=config["spatial_weights"]["population"]["share"],
         message:
-            "Calculate space-heating weights for batch {wildcards.batch} of '{wildcards.shapes}' shapes."
+            "Calculate space-heating weights [{wildcards}]."
         script:
             "../scripts/weighted_floor_area.py"
 
@@ -171,7 +169,7 @@ else:
                 subcategory="Buildings",
             ),
         log:
-            "<logs>/{shapes}/merge_building_count.log",
+            "<logs>/{shapes}/rasters/merge_building_count.log",
         conda:
             "../envs/module.yaml"
         resources:
@@ -181,7 +179,7 @@ else:
             population=config["population"],
             microsoft=config["building_rasters"]["buildings_microsoft"],
         message:
-            "Merge building counts for '{wildcards.shapes}' shapes."
+            "Merge building counts [{wildcards}]."
         script:
             "../scripts/merge_heat_rasters.py"
 
@@ -209,7 +207,7 @@ else:
                 subcategory="Buildings",
             ),
         log:
-            "<logs>/{shapes}/merge_structural_support.log",
+            "<logs>/{shapes}/rasters/merge_structural_support.log",
         conda:
             "../envs/module.yaml"
         resources:
@@ -223,6 +221,6 @@ else:
                 for key in ("population", "surface_volume", "age")
             },
         message:
-            "Merge space-heating weights for '{wildcards.shapes}' shapes."
+            "Merge space-heating weights [{wildcards}]."
         script:
             "../scripts/merge_heat_rasters.py"

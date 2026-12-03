@@ -1,9 +1,5 @@
 """Prepare geography, source plans, control totals and heat-weight references.
 
-Each function is a separate Snakemake job selected by params.step. Keeping
-entry points together does not serialize independent branches of the DAG.
-Source metadata are checked on ingestion; generated artifacts are read directly.
-
 Sources:
     Census definitions: https://ec.europa.eu/eurostat/cache/metadata/en/cens_21_esms.htm
     EUBUCCO fields: https://docs.eubucco.com/v0.2/data-format/schema/

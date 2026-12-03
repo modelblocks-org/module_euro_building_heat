@@ -288,3 +288,14 @@ def selected_microsoft_totals_input(wildcards) -> str:
             shapes=wildcards.shapes
         )
     return outputs.empty_microsoft_totals
+
+
+def projection_heat_multiplier(wildcards):
+    """Require an explicit multiplier for the requested projection and year."""
+    values = config["projections"][wildcards.projection]["heat_demand"]
+    year = int(wildcards.year)
+    if year not in values:
+        raise ValueError(
+            f"Projection {wildcards.projection!r} has no heat_demand value for {wildcards.year}."
+        )
+    return values[year]

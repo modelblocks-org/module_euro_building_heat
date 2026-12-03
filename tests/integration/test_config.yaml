@@ -1,4 +1,12 @@
 module_euro_building_heat:
+  projections:
+    decreasing_heat:
+      # Uniform reduction in useful heat demand.
+      district_heating_shares: district_heating_shares.csv
+      # Multipliers of each configured historical demand year, not annual growth rates.
+      heat_demand:
+        2050: 0.6
+
   building_rasters:
     source: prebuilt
 
@@ -20,6 +28,25 @@ module_euro_building_heat:
     projected: EPSG:3035
 
   data_proxies:
+    district_heating:
+      GBR: [IRL]
+      ALB: [BGR, HRV, HUN, ROU, GRC]
+      AND: [ESP]
+      BIH: [BGR, HRV, HUN, ROU, GRC]
+      CHE: [AUT]
+      CYP: [GRC]
+      ISL: [SWE, DNK]
+      LIE: [AUT]
+      MKD: [BGR, HRV, HUN, ROU, GRC]
+      MLT: [ITA]
+      MCO: [FRA]
+      MNE: [BGR, HRV, HUN, ROU, GRC]
+      NOR: [SWE, DNK]
+      SMR: [ITA]
+      SRB: [BGR, HRV, HUN, ROU, GRC]
+      XKX: [BGR, HRV, HUN, ROU, GRC]
+      BRA: [PRT]
+      LBR: [PRT]
     sfh_mfh_shares:
       ALB: [BGR, HRV, HUN, ROU, GRC]
       AND: [ESP]
@@ -107,3 +134,9 @@ module_euro_building_heat:
       ashp: 0.9
       gshp: 0.1
     correction_factor: 0.85
+
+  district_heating:
+    area_selection:
+      minimum_heat_per_hectare: 20
+      minimum_heat_per_district_heating_area: 5000
+    pipe_diameter_range_m: [0.015, 0.4]

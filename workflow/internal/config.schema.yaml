@@ -14,7 +14,64 @@ required:
 - useful_heat_demand
 - tech_efficiencies
 - heat_pump
+- district_heating
+- projections
 properties:
+  projections:
+    type: object
+    minProperties: 1
+    propertyNames:
+      pattern: ^[A-Za-z0-9_-]+$
+    additionalProperties:
+      type: object
+      additionalProperties: false
+      required: [district_heating_shares, heat_demand]
+      properties:
+        district_heating_shares:
+          description: CSV path relative to the projections pathvar.
+          type: string
+          pattern: '^(?!/)(?!.*(?:^|/)\.\.(?:/|$)).+\.csv$'
+        heat_demand:
+          description: Nonnegative multipliers of historical useful heat demand by projection year.
+          type: object
+          minProperties: 1
+          propertyNames:
+            type: integer
+          additionalProperties:
+            type: number
+            minimum: 0
+  district_heating:
+    type: object
+    additionalProperties: false
+    required:
+    - area_selection
+    - pipe_diameter_range_m
+    properties:
+      area_selection:
+        description: Thresholds for selecting district-heating areas by heat density
+          and connected demand.
+        type: object
+        additionalProperties: false
+        required:
+        - minimum_heat_per_hectare
+        - minimum_heat_per_district_heating_area
+        properties:
+          minimum_heat_per_hectare:
+            description: Minimum heat demand per hectare cell to be considered for district heating in MWh per hectare per year.
+            type: number
+            exclusiveMinimum: 0
+          minimum_heat_per_district_heating_area:
+            description: Minimum connected heat demand per complete district heating area in MWh per year.
+            type: number
+            exclusiveMinimum: 0
+      pipe_diameter_range_m:
+        description: Allowed pipe diameter [minimum, maximum] in metres.
+        type: array
+        minItems: 2
+        maxItems: 2
+        items:
+          type: number
+          exclusiveMinimum: 0
   building_rasters:
     description: "Settings controlling whether building grids are downloaded or rebuilt."
     type: object
@@ -346,6 +403,9 @@ properties:
     type: object
     additionalProperties: false
     properties:
+      district_heating:
+        description: Countries supplying missing connection fractions and network construction-cost coefficients.
+        $ref: '#/$defs/country_proxy_map'
       sfh_mfh_shares:
         description: |
           Maps countries missing dwelling-type data to countries whose single-family homes
@@ -381,6 +441,7 @@ properties:
     - annual_energy_balance
     - household_end_use
     - jrc_idees
+    - district_heating
   spatial_weights:
     description: "Settings for spatial allocation of annual space-heating demand."
     type: object

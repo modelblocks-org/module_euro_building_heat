@@ -23,7 +23,7 @@ rule baseline_jrc_idees_sector:
     params:
         countries=JRC_SPATIAL_SCOPE,
     message:
-        "Create JRC-IDEES baseline for {wildcards.sector}."
+        "Create JRC-IDEES baseline [{wildcards}]."
     script:
         "../scripts/baseline_jrc_idees_sector.py"
 

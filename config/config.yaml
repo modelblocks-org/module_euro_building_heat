@@ -1,3 +1,19 @@
+projections:
+  decreasing_heat:
+    # Uniform reduction in useful heat demand.
+    district_heating_shares: district_heating_shares.csv
+    heat_demand:
+      2030: 1
+      2040: 0.8
+      2050: 0.6
+  increasing_heat:
+    # Uniform increase in useful heat demand.
+    district_heating_shares: district_heating_shares.csv
+    heat_demand:
+      2030: 1
+      2040: 1.2
+      2050: 1.4
+
 building_rasters:
   source: prebuilt
   # Building_raster settings below apply only to rebuild; prebuilt uses published grids.
@@ -57,6 +73,25 @@ crs:
   projected: EPSG:3035
 
 data_proxies:
+  district_heating:
+    GBR: [IRL]
+    ALB: [BGR, HRV, HUN, ROU, GRC]
+    AND: [ESP]
+    BIH: [BGR, HRV, HUN, ROU, GRC]
+    CHE: [AUT]
+    CYP: [GRC]
+    ISL: [SWE, DNK]
+    LIE: [AUT]
+    MKD: [BGR, HRV, HUN, ROU, GRC]
+    MLT: [ITA]
+    MCO: [FRA]
+    MNE: [BGR, HRV, HUN, ROU, GRC]
+    NOR: [SWE, DNK]
+    SMR: [ITA]
+    SRB: [BGR, HRV, HUN, ROU, GRC]
+    XKX: [BGR, HRV, HUN, ROU, GRC]
+    BRA: [PRT]
+    LBR: [PRT]
   floor_area:
     countries:
       GBR: [IRL]
@@ -171,3 +206,9 @@ heat_pump:
     ashp: 0.9
     gshp: 0.1
   correction_factor: 0.85
+
+district_heating:
+  area_selection:
+    minimum_heat_per_hectare: 20
+    minimum_heat_per_district_heating_area: 5000
+  pipe_diameter_range_m: [0.015, 0.4]
