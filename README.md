@@ -30,9 +30,6 @@ Named projections scale future energy demand.
 
 Data processing steps:
 
-<p align="center">
-  <img src="./figures/rulegraph.png" width="100%" alt="Snakemake rule graph of the current workflow">
-</p>
 
 1. Validate the user-provided regions, retaining land shapes and their input IDs.
 2. Download published building grids or generate them from EUBUCCO/Microsoft
