@@ -234,3 +234,26 @@ country_codes:
   SVN: SI
   SWE: SE
   XKX: XK
+
+district_heating:
+  # Empirical network curves; scientific references are in config/README.md.
+  distribution_length_curve:
+    log_slope_m: 65.3
+    intercept_m: -42.25
+    minimum_connected_buildings: 2
+  distribution_diameter_curve:
+    # Annual linear heat density is in MWh/m. The curves are based on GJ/m so the values have been
+    # modified accordingly.
+    small_pipe_density_mwh_per_m: 0.41666666666666663
+    log_slope_m: 0.0486
+    intercept_m: 0.06295338488945632
+    small_pipe_diameter_m: 0.02
+  service_length_curve:
+    asymptote_m_per_ha: 135.8
+    logistic_a: 12.27
+    logistic_b_ha_per_building: 0.511
+  service_diameter_curve:
+    # Annual linear heat density is in MWh/m. The curves are based on GJ/m so the values have been
+    # modified accordingly.
+    exponential_a_m: 0.01998
+    exponential_b_m_per_mwh: 0.076284

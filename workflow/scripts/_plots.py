@@ -63,6 +63,42 @@ def draw_empty(ax: Axes, title: str, message: str = "No data available") -> None
     ax.set_axis_off()
 
 
+def plot_district_heating_areas(
+    areas: gpd.GeoDataFrame,
+    regions: gpd.GeoDataFrame,
+    output_path: str | Path,
+    title: str,
+) -> None:
+    """Show candidate network footprints coloured by connected annual heat density."""
+    with plt.rc_context(PLOT_STYLE):
+        figure, axis = plt.subplots(figsize=(9, 7), constrained_layout=True)
+        if areas.empty:
+            draw_empty(axis, title, "No areas meet the heat-demand thresholds")
+        else:
+            regions = regions.to_crs(areas.crs)
+            regions.plot(
+                ax=axis,
+                color=MAP_BASE_COLOR,
+                edgecolor=MAP_BASE_EDGE_COLOR,
+                linewidth=0.4,
+            )
+            areas.plot(
+                ax=axis,
+                column=areas.heat_potential_mwh_per_year / areas.area_ha,
+                cmap=MAP_CMAP,
+                norm=PowerNorm(0.35, vmin=0),
+                linewidth=0,
+                legend=True,
+                legend_kwds={
+                    "label": "Connected annual heat (MWh/ha/year)",
+                    "shrink": 0.7,
+                },
+            )
+            axis.set_title(title)
+            axis.set_axis_off()
+        save_figure(figure, output_path, dpi=200)
+
+
 def plot_timeseries(
     timeseries: pd.DataFrame,
     output_path: str | Path,

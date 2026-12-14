@@ -24,11 +24,12 @@ This module combines national annual heat-demand statistics with weather-driven
 hourly profiles and scales them to user-provided European regions using
 building floor area, population, and heating degree days (HDD).
 
+It additionally gives hourly electricity demand from heat pumps based on weather profiles, and identifies district heating areas and the heat that can theoretically be supplied through these.
+
+Named projections scale future energy demand.
+
 Data processing steps:
 
-<p align="center">
-  <img src="./figures/rulegraph.png" width="100%" alt="Snakemake rule graph of the current workflow">
-</p>
 
 1. Validate the user-provided regions, retaining land shapes and their input IDs.
 2. Download published building grids or generate them from EUBUCCO/Microsoft
@@ -50,6 +51,23 @@ Data processing steps:
 7. Calculate air-source and ground-source heat-pump COP and electricity demand.
 8. Export annual demand tables and rasters, hourly demand and normalized sink
    profiles, building counts, and diagnostic figures for Snakemake reports.
+9. Calculate district heating cost and potential and identify possible district heating networks.
+
+### District heating
+
+The `district_heating_areas` GeoParquet contains candidate network polygons,
+annual connected space-heat and hot-water potential (MWh/year), and distribution,
+service, and total network investment (EUR2020). Areas are selected by heat density,
+connectivity, and minimum connected heat demand.
+Investment covers network construction only, excluding generation, losses,
+pumping, and O&M. Costs retain the [source coefficient prices](workflow/internal/README.md),
+without discounting, annualisation, or inflation adjustment.
+
+<p align="center">
+  <img src="./figures/district_heating_areas.png" width="80%" alt="Candidate district-heating polygons in the Randstad, coloured by connected annual heat density">
+  <br>
+  <em>Example candidate areas in the Randstad, Netherlands.</em>
+</p>
 
 ### Timezone handling
 
