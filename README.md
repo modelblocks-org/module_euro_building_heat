@@ -61,7 +61,7 @@ Data processing steps:
 The `district_heating_areas` GeoParquet contains candidate network polygons,
 annual connected space-heat and hot-water potential (MWh/year), and distribution,
 service, and total network investment (EUR2020). Areas are selected by heat density,
-connectivity, and minimum connected heat demand; economic viability is not assessed.
+connectivity, and minimum connected heat demand.
 Investment covers network construction only, excluding generation, losses,
 pumping, and O&M. Costs retain the [source coefficient prices](workflow/internal/README.md),
 without discounting, annualisation, or inflation adjustment.
@@ -69,7 +69,7 @@ without discounting, annualisation, or inflation adjustment.
 <p align="center">
   <img src="./figures/district_heating_areas.png" width="80%" alt="Candidate district-heating polygons in the Randstad, coloured by connected annual heat density">
   <br>
-  <em>Example candidate areas in the Randstad, Netherlands.
+  <em>Example candidate areas in the Randstad, Netherlands.</em>
 </p>
 
 ### Timezone handling

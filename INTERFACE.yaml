@@ -13,8 +13,8 @@ pathvars:
       description: location of module result (output) files.
   user_resources:
     projections:
-      default: <resources>/user/{shapes}/projections
-      description: Directory containing the projection CSV files named in config.projections.
+      default: <resources>/user/{shapes}/projections/{shares}.csv
+      description: Projection CSV selected by district_heating_shares in config.projections.
     edh_api:
       default: <resources>/user/edh_api.txt
       description: |
@@ -110,4 +110,5 @@ pathvars:
 wildcards:
   shapes: name of the provided shapes case.
   projection: projection name from config.projections.
+  shares: district-heating shares case name without a file extension.
   year: projection year explicitly configured in the selected projection heat_demand mapping.

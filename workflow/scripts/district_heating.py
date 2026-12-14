@@ -102,7 +102,10 @@ def service_trench_length(
 
 
 def service_pipe_diameter(
-    density_mwh_per_m: np.ndarray, p: dict[str, Any]
+    density_mwh_per_m: np.ndarray,
+    exponential_a_m: float,
+    exponential_b_m_per_mwh: float,
+    pipe_diameter_range_m: list[float],
 ) -> np.ndarray:
     """Estimate service-pipe diameter in metres using service_diameter_curve.
 
@@ -110,16 +113,12 @@ def service_pipe_diameter(
     (MWh/m/year). Return NaN for negative or nonfinite density, or for diameters
     outside the configured physical range.
     """
-    curve = p["service_diameter_curve"]
-    log_diameter = (
-        np.log(curve["exponential_a_m"])
-        + curve["exponential_b_m_per_mwh"] * density_mwh_per_m
-    )
+    log_diameter = np.log(exponential_a_m) + exponential_b_m_per_mwh * density_mwh_per_m
     valid = (
         np.isfinite(log_diameter)
         & (density_mwh_per_m >= 0)
-        & (log_diameter >= np.log(p["pipe_diameter_range_m"][0]))
-        & (log_diameter <= np.log(p["pipe_diameter_range_m"][1]))
+        & (log_diameter >= np.log(pipe_diameter_range_m[0]))
+        & (log_diameter <= np.log(pipe_diameter_range_m[1]))
     )
     diameter = np.full_like(density_mwh_per_m, np.nan, dtype=float)
     diameter[valid] = np.exp(log_diameter[valid])
@@ -167,7 +166,11 @@ def network_costs(
         curve["log_slope_m"] * np.log(density[0, large_distribution])
         + curve["intercept_m"]
     )
-    diameter[1] = service_pipe_diameter(density[1], p)
+    diameter[1] = service_pipe_diameter(
+        density[1],
+        **p["service_diameter_curve"],
+        pipe_diameter_range_m=p["pipe_diameter_range_m"],
+    )
     valid = (
         np.isfinite(diameter)
         & (diameter >= p["pipe_diameter_range_m"][0])
@@ -203,7 +206,7 @@ def calculate_district_heating(
     centre, retaining heat potential where network cost estimates are invalid.
 
     Investment covers network construction only, excluding generation, losses,
-    pumping and O&M; no economic screening or discounting is applied.
+    pumping and O&M.
     """
     shapes = gpd.read_parquet(shapes_path)
     countries = sorted(shapes.country_id.unique())

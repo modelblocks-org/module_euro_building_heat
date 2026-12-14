@@ -2,7 +2,7 @@ module_euro_building_heat:
   projections:
     decreasing_heat:
       # Uniform reduction in useful heat demand.
-      district_heating_shares: district_heating_shares.csv
+      district_heating_shares: district_heating_shares
       # Multipliers of each configured historical demand year, not annual growth rates.
       heat_demand:
         2050: 0.6

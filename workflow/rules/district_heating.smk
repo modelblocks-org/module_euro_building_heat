@@ -10,7 +10,9 @@ rule district_heating:
         country_parameters=workflow.source_path(
             "../internal/district_heating_country_parameters.csv"
         ),
-        shares=lambda wc: f"<projections>/{config['projections'][wc.projection]['district_heating_shares']}",
+        shares=lambda wc, path=workflow.pathvars.apply("<projections>"): path.replace(
+            "{shares}", config["projections"][wc.projection]["district_heating_shares"]
+        ),
     output:
         heat="<resources>/automatic/{shapes}/{projection}/district_heating/heat_mwh_per_year_{year}.tif",
         costs="<resources>/automatic/{shapes}/{projection}/district_heating/costs_eur_{year}.tif",

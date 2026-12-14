@@ -11,7 +11,7 @@ min_version("9.19")
 pathvars:
     # User resources
     shapes="<resources>/user/{shapes}/shapes.parquet",
-    projections="<resources>/user/{shapes}/projections",
+    projections="<resources>/user/{shapes}/projections/{shares}.csv",
     edh_api="<resources>/user/edh_api.txt",
     # Module results
     building_count="<results>/{shapes}/rasters/building_count_per_ha.tif",

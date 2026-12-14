@@ -28,9 +28,9 @@ properties:
       required: [district_heating_shares, heat_demand]
       properties:
         district_heating_shares:
-          description: CSV path relative to the projections pathvar.
+          description: District-heating shares case name without a file extension.
           type: string
-          pattern: '^(?!/)(?!.*(?:^|/)\.\.(?:/|$)).+\.csv$'
+          pattern: ^[A-Za-z0-9_-]+$
         heat_demand:
           description: Nonnegative multipliers of historical useful heat demand by projection year.
           type: object

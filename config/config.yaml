@@ -1,14 +1,14 @@
 projections:
   decreasing_heat:
     # Uniform reduction in useful heat demand.
-    district_heating_shares: district_heating_shares.csv
+    district_heating_shares: district_heating_shares
     heat_demand:
       2030: 1
       2040: 0.8
       2050: 0.6
   increasing_heat:
     # Uniform increase in useful heat demand.
-    district_heating_shares: district_heating_shares.csv
+    district_heating_shares: district_heating_shares
     heat_demand:
       2030: 1
       2040: 1.2
