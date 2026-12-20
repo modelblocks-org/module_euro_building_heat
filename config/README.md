@@ -106,3 +106,30 @@ UK ECUK final demand is converted using these efficiencies in both modes.
 - `heat_pump_shares`: air-source (`ashp`) and ground-source (`gshp`) fractions,
   summing to one.
 - `correction_factor`: multiplier converting manufacturer COP to operating performance.
+
+## District heating
+
+`district_heating` configures the `district_heating_areas` output:
+
+Projection CSV files supply country connection shares (see [Projections](#projections)).
+Construction-cost assumptions are documented in the
+[internal data README](../workflow/internal/README.md).
+
+- `area_selection`: selects areas by total annual heat demand per hectare and minimum connected annual heat demand per area.
+- `pipe_diameter_range_m`: physical limit of pipe diameter size used to remove cells in which district heating would give unrealistic diameter values. The example range follows the
+  product range described by
+  [Hofmann et al. (2025), *How much district heating in a future sector-coupled energy system?*](https://doi.org/10.1016/j.energy.2025.136436).
+
+## Projections
+
+Define named projections under `projections` in [`config.yaml`](config.yaml). Each projection has a
+`district_heating_shares` case name without a file extension. The `projections`
+pathvar in [`INTERFACE.yaml`](../INTERFACE.yaml) resolves this case through its
+`{shares}` wildcard to a CSV file. Each projection also has a `heat_demand` mapping from projection years to
+multipliers. Multipliers apply uniformly to useful space heat, hot water, and
+cooking across all countries and sectors.
+
+Copy [`district_heating_shares.csv`](../examples/district_heating_shares.csv)
+to the location defined by the `projections` pathvar and edit the copy for your projection.
+The example connection shares come from Tables A-1 and A-2 of
+[Fallahnejad’s thesis](https://repositum.tuwien.at/handle/20.500.12708/203902).

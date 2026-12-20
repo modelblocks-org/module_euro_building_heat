@@ -22,7 +22,7 @@ checkpoint prepare_building_sources:
         microsoft_release=config["building_rasters"]["buildings_microsoft"]["release"],
         proxies=config["data_proxies"]["floor_area"],
     message:
-        "Plan building-data sources for '{wildcards.shapes}' shapes."
+        "Plan building-data sources [{wildcards}]."
     script:
         "../scripts/prepare_buildings.py"
 
@@ -39,7 +39,7 @@ rule download_eubucco:
             nuts2=wc.region
         ),
     message:
-        "Download EUBUCCO building data for {wildcards.region}."
+        "Download EUBUCCO building data [{wildcards}]."
     script:
         "../scripts/download.py"
 
@@ -67,7 +67,7 @@ rule process_eubucco:
             "buildings_eubucco"
         ]["footprint_allocation_threshold_cells"],
     message:
-        "Process EUBUCCO buildings for '{wildcards.shapes}' shapes."
+        "Process EUBUCCO buildings [{wildcards}]."
     script:
         "../scripts/process_eubucco.py"
 
@@ -106,7 +106,7 @@ rule download_microsoft:
     conda:
         "../envs/module.yaml"
     message:
-        "Download Microsoft buildings for tile {wildcards.quadkey}, part {wildcards.part}."
+        "Download Microsoft buildings [{wildcards}]."
     script:
         "../scripts/download_microsoft.py"
 
@@ -133,6 +133,6 @@ rule process_microsoft:
             "buildings_microsoft"
         ]["footprint_allocation_threshold_cells"],
     message:
-        "Process Microsoft buildings for '{wildcards.shapes}' shapes."
+        "Process Microsoft buildings [{wildcards}]."
     script:
         "../scripts/process_microsoft.py"

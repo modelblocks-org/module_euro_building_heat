@@ -17,6 +17,46 @@ from pandera.typing.geopandas import GeoSeries
 from pandera.typing.pandas import Series
 from shapely.geometry import MultiPolygon, Polygon
 
+
+class DistrictHeatingSharesSchema(pa.DataFrameModel):
+    """User-supplied country connection-share trajectories."""
+
+    country_id: Series[str] = pa.Field(
+        str_matches=r"^[A-Z]{3}$", unique=True, coerce=True
+    )
+    start_year: Series[int]
+    end_year: Series[int]
+    share_start: Series[float] = pa.Field(ge=0, le=1, nullable=True, coerce=True)
+    share_end: Series[float] = pa.Field(ge=0, le=1, nullable=True, coerce=True)
+
+    @pa.dataframe_check
+    def ordered_years(cls, frame):
+        return frame.end_year > frame.start_year
+
+    @pa.dataframe_check
+    def paired_shares(cls, frame):
+        return frame.share_start.isna() == frame.share_end.isna()
+
+    class Config:
+        strict = True
+
+
+# Column dtypes preserve the district-heating area format for empty results.
+DH_AREA_COLUMNS = {
+    "area_id": "int64",
+    "country_id": "object",
+    "cell_count": "int64",
+    "area_ha": "float64",
+    "assessment_year": "int64",
+    "connection_fraction": "float64",
+    "heat_demand_mwh_per_year": "float64",
+    "heat_potential_mwh_per_year": "float64",
+    "distribution_investment_eur": "float64",
+    "service_investment_eur": "float64",
+    "total_investment_eur": "float64",
+    "geometry": "geometry",
+}
+
 # Processed footprints use metric area/perimeter and processing-CRS centroids.
 # The schema preserves column types for empty tables.
 EUBUCCO_PROCESSED_SCHEMA = pyarrow.schema(
